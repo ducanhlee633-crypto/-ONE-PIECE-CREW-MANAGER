@@ -1,9 +1,12 @@
+
 from tabulate import tabulate
 import csv
 import os
 
 CHARACTERS_FILE = "characters.csv"
 CREWS_FILE = "crews.csv"
+
+CHARACTER_FIELDS = ["Name", "Age", "Bounty"]
 CREW_FIELDS = ["Crew_name", "Captain", "Members"]
 
 
@@ -14,15 +17,19 @@ class Pirate:
         self.bounty = bounty
 
     def save_infor(self):
-        file_exists = os.path.exists(CHARACTERS_FILE) and os.path.getsize(CHARACTERS_FILE) > 0
         with open(CHARACTERS_FILE, "a", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=["Name", "Age", "Bounty"])
-            if not file_exists:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=["Name", "Age", "Bounty"]
+            )
+
+            if os.path.getsize(CHARACTERS_FILE) == 0:
                 writer.writeheader()
+
             writer.writerow({
                 "Name": self.name,
                 "Age": self.age,
-                "Bounty": self.bounty,
+                "Bounty": self.bounty
             })
 
 
@@ -33,40 +40,41 @@ class Crew:
         self.members = []
 
     def save_infor(self):
-        file_exists = os.path.exists(CREWS_FILE) and os.path.getsize(CREWS_FILE) > 0
         with open(CREWS_FILE, "a", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=CREW_FIELDS)
-            if not file_exists:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=CREW_FIELDS
+            )
+
+            if os.path.getsize(CREWS_FILE) == 0:
                 writer.writeheader()
+
             writer.writerow({
                 "Crew_name": self.crew_name,
                 "Captain": self.captain,
-                "Members": " | ".join(self.members),
+                "Members": ", ".join(self.members)
             })
 
 
 def load_characters():
-    rows = []
-    if os.path.exists(CHARACTERS_FILE) and os.path.getsize(CHARACTERS_FILE) > 0:
-        with open(CHARACTERS_FILE, "r", encoding="utf-8") as file:
-            for row in csv.DictReader(file):
-                rows.append(row)
-    return rows
+    if not os.path.exists(CHARACTERS_FILE):
+        return []
+
+    with open(CHARACTERS_FILE, "r", encoding="utf-8") as file:
+        return list(csv.DictReader(file))
 
 
 def load_crews():
-    rows = []
-    if os.path.exists(CREWS_FILE) and os.path.getsize(CREWS_FILE) > 0:
-        with open(CREWS_FILE, "r", encoding="utf-8") as file:
-            for row in csv.DictReader(file):
-                rows.append(row)
-    return rows
+    if not os.path.exists(CREWS_FILE):
+        return []
+
+    with open(CREWS_FILE, "r", encoding="utf-8") as file:
+        return list(csv.DictReader(file))
 
 
 def write_crews(rows):
     with open(CREWS_FILE, "w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=CREW_FIELDS)
-        writer.writeheader()
         writer.writerows(rows)
 
 
@@ -75,130 +83,305 @@ def dashboard():
         ["1. Create Pirate"],
         ["2. Create Crew"],
         ["3. Add Pirate to Crew"],
-        ["4. Show Crew"],
-        ["5. Show All Crews"],
-        ["6. Find Highest Bounty"],
-        ["7. Exit"],
+        ["4. Remove Pirate from Crew"],
+        ["5. Show Crew"],
+        ["6. Show All Crews"],
+        ["7. Find Highest Bounty"],
+        ["8. Find Pirate"],
+        ["9. Delete Pirate"],
+        ["10. Exit"],
     ]
-    header = ["🏴‍☠️ ONE PIECE CREW MANAGER"]
-    print(tabulate(data, headers=header, tablefmt="grid"))
+
+    print(
+        tabulate(
+            data,
+            headers=["🏴‍☠️ ONE PIECE CREW MANAGER"],
+            tablefmt="grid"
+        )
+    )
 
 
 def add_pirate():
-    name = input("Name: ").lower().strip()
-    if not name:
-        print("Name cannot be empty.")
-        return
+    name = input("Name: ").strip().lower()
+
     age = int(input("Age: "))
     bounty = int(input("Bounty: "))
-    character = Pirate(name, age, bounty)
-    character.save_infor()
-    print(f"Saved {character.name.capitalize()} successfully")
+
+    pirate = Pirate(name, age, bounty)
+    pirate.save_infor()
+
+    print(f"Saved {name.capitalize()} successfully.")
 
 
 def create_crew():
-    crew_name = input("Crew Name: ").lower().strip()
-    captain = input("Captain: ").lower().strip()
-    characters = {row["Name"] for row in load_characters()}
-    if captain not in characters:
-        print(f"Captain '{captain}' not found in characters.csv")
+    crew_name = input("Crew Name: ").strip().lower()
+    captain = input("Captain: ").strip().lower()
+
+    characters = load_characters()
+
+    if captain not in [row["Name"] for row in characters]:
+        print("Captain does not exist.")
         return
-    if any(row["Crew_name"] == crew_name for row in load_crews()):
-        print(f"Crew '{crew_name}' already exists.")
-        return
+
+    crews = load_crews()
+
     Crew(crew_name, captain).save_infor()
-    print(f"Creating {crew_name.capitalize()} successfully and the captain is {captain.capitalize()}")
+
+    print(f"Crew {crew_name.capitalize()} created.")
 
 
 def add_pirate_to_crew():
-    crew_name = input("Crew Name: ").lower().strip()
-    pirate_name = input("Pirate Name: ").lower().strip()
+    crew_name = input("Crew Name: ").strip().lower()
+    pirate_name = input("Pirate Name: ").strip().lower()
+
     crews = load_crews()
-    crew = next((row for row in crews if row["Crew_name"] == crew_name), None)
-    if crew is None:
-        print(f"Crew '{crew_name}' not found.")
+
+    crew = next(
+        (row for row in crews if row["Crew_name"] == crew_name),
+        None
+    )
+
+    if not crew:
+        print("Crew not found.")
         return
-    if not any(row["Name"] == pirate_name for row in load_characters()):
-        print(f"Pirate '{pirate_name}' not found in characters.csv")
+
+    pirates = load_characters()
+
+    if pirate_name not in [row["Name"] for row in pirates]:
+        print("Pirate not found.")
         return
-    members = [m.strip() for m in crew.get("Members", "").split("|") if m.strip()]
+
+    members = crew.get("Members", "").split(",")
+
     if pirate_name in members:
-        print(f"'{pirate_name}' is already in crew '{crew_name}'.")
+        print("Pirate already belongs to this crew.")
         return
+
     members.append(pirate_name)
-    crew["Members"] = " | ".join(members)
+
+    crew["Members"] = ", ".join(members)
+
     write_crews(crews)
-    print(f"Added {pirate_name.capitalize()} to {crew_name.capitalize()}")
+
+    print(f"{pirate_name.capitalize()} joined {crew_name.capitalize()}.")
+
+
+def remove_pirate_from_crew():
+    crew_name = input("Crew Name: ").strip().lower()
+    pirate_name = input("Pirate Name: ").strip().lower()
+
+    crews = load_crews()
+
+    crew = next(
+        (row for row in crews if row["Crew_name"] == crew_name),
+        None
+    )
+
+    if crew is None:
+        print("Crew not found.")
+        return
+
+    members = crew.get("Members", "").split(",")
+
+    if pirate_name not in members:
+        print("Pirate is not in this crew.")
+        return
+
+    members.remove(pirate_name)
+
+    crew["Members"] = ",".join(members)
+
+    write_crews(crews)
+
+    print("Pirate removed.")
 
 
 def show_crew():
-    crew_name = input("Crew Name: ").lower().strip()
-    crew = next((row for row in load_crews() if row["Crew_name"] == crew_name), None)
+    crew_name = input("Crew Name: ").strip().lower()
+
+    crews = load_crews()
+
+    crew = next(
+        (row for row in crews if row["Crew_name"] == crew_name),
+        None
+    )
+
     if crew is None:
-        print(f"Crew '{crew_name}' not found.")
+        print("Crew not found.")
         return
-    members = [m.strip() for m in crew.get("Members", "").split("|") if m.strip()]
+
+    members = crew.get("Members", "").split(",")
+
     data = [
-        ["Crew name", crew["Crew_name"].capitalize()],
+        ["Crew", crew["Crew_name"].capitalize()],
         ["Captain", crew["Captain"].capitalize()],
-        ["Members", ", ".join(m.capitalize() for m in members) if members else "None"],
+        [
+            "Members",
+            ", ".join(
+                member.capitalize()
+                for member in members
+                if member
+            )
+        ]
     ]
+
     print(tabulate(data, tablefmt="grid"))
 
 
 def show_all_crews():
     crews = load_crews()
-    if not crews:
-        print("No crews yet.")
+
+    if len(crews) == 0:
+        print("No crews found.")
         return
-    data = [
-        [
-            c["Crew_name"].capitalize(),
-            c["Captain"].capitalize(),
-            len([m for m in c.get("Members", "").split("|") if m.strip()]),
-        ]
-        for c in crews
-    ]
-    print(tabulate(data, headers=["Crew name", "Captain", "Members"], tablefmt="grid"))
+
+    data = []
+
+    for crew in crews:
+        members = crew.get("Members", "").split(",")
+
+        data.append([
+            crew["Crew_name"].capitalize(),
+            crew["Captain"].capitalize(),
+            len(members)
+        ])
+
+    print(
+        tabulate(
+            data,
+            headers=["Crew", "Captain", "Members"],
+            tablefmt="grid"
+        )
+    )
 
 
 def find_highest_bounty():
-    characters = [c for c in load_characters() if c.get("Bounty")]
+    characters = load_characters()
+
     if not characters:
-        print("No characters yet.")
+        print("No pirates found.")
         return
-    highest = max(characters, key=lambda row: int(row["Bounty"]))
-    data = [[highest["Name"].capitalize(), highest["Age"], highest["Bounty"]]]
-    print(tabulate(data, headers=["Name", "Age", "Bounty"], tablefmt="grid"))
+
+    highest = max(
+        characters,
+        key=lambda pirate: pirate["Bounty"]
+    )
+
+    print(
+        tabulate(
+            [[
+                highest["Name"].capitalize(),
+                highest["Age"],
+                highest["Bounty"]
+            ]],
+            headers=["Name", "Age", "Bounty"],
+            tablefmt="grid"
+        )
+    )
+
+
+def find_pirate():
+    name = input("Pirate Name: ").strip().lower()
+
+    pirates = load_characters()
+
+    pirate = next(
+        (row for row in pirates if row["Name"] == name),
+        None
+    )
+
+    if pirate:
+        print(
+            tabulate(
+                [[
+                    pirate["Name"].capitalize(),
+                    pirate["Age"],
+                    pirate["Bounty"]
+                ]],
+                headers=["Name", "Age", "Bounty"],
+                tablefmt="grid"
+            )
+        )
+    else:
+        print("Pirate not found.")
+
+
+def delete_pirate():
+    name = input("Pirate Name: ").strip().lower()
+
+    pirates = load_characters()
+
+    pirates = [
+        pirate
+        for pirate in pirates
+        if pirate["Name"] != name
+    ]
+
+    with open(
+        CHARACTERS_FILE,
+        "w",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=CHARACTER_FIELDS
+        )
+
+        writer.writeheader()
+        writer.writerows(pirates)
+
+    print("Pirate deleted.")
 
 
 def main():
     while True:
         dashboard()
+
         try:
-            choose_function = int(input("Choose: "))
+            choice = int(input("Choose: "))
         except ValueError:
-            print("Please enter a valid number.")
+            print("Invalid input.")
             continue
-        if choose_function == 1:
+
+        if choice == 1:
             add_pirate()
-        elif choose_function == 2:
+
+        elif choice == 2:
             create_crew()
-        elif choose_function == 3:
+
+        elif choice == 3:
             add_pirate_to_crew()
-        elif choose_function == 4:
+
+        elif choice == 4:
+            remove_pirate_from_crew()
+
+        elif choice == 5:
             show_crew()
-        elif choose_function == 5:
+
+        elif choice == 6:
             show_all_crews()
-        elif choose_function == 6:
+
+        elif choice == 7:
             find_highest_bounty()
-        elif choose_function == 7:
+
+        elif choice == 8:
+            find_pirate()
+
+        elif choice == 9:
+            delete_pirate()
+
+        elif choice == 10:
             print("Goodbye!")
             break
+
         else:
-            print("Invalid choice. Please choose 1 - 7.")
+            print("Invalid choice.")
+
         print()
 
 
 if __name__ == "__main__":
-    main(
+    main()
+
